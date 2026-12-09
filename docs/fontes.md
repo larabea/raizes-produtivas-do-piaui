@@ -80,7 +80,7 @@ Variáveis também disponíveis mas não usadas: 8331 (área plantada), 112 (ren
 | Cruzamento município × período × programa × finalidade | **sim, no mesmo registro** deste recurso |
 | Recurso de controle | `ProgramaSubprogramaRegiaoUF` – `cdPrograma, nomePrograma, cdSubPrograma, nomeSubPrograma, MesEmissao, AnoEmissao, Qtd/Vl por finalidade` por UF |
 | Consulta | `…/CusteioInvestimentoComercialIndustrialSemFiltros?$format=json&$filter=<UF> and AnoEmissao eq '<ano>' and cdPrograma eq '<código Pronaf>'&$select=…&$orderby=MesEmissao,cdMunicipio&$top=10000&$skip=<n>` |
-| Paginação | `$top`/`$skip` em páginas de 5 000; se a API recusar, o pipeline tenta páginas de 1 000 e 200, sem `$orderby` e sem `$select`, e registra a variante aceita no manifesto (`consulta_aceita`) |
+| Paginação | `$top` (5 000) e `$skip` só a partir da 2ª página. Na coleta real de 09/12/2026 a API respondeu HTTP 500 (“Erro desconhecido”) às consultas anuais paginadas; se isso ocorrer, o pipeline tenta página de 1 000 e depois divide a consulta por mês (`MesEmissao`, formato detectado automaticamente). A variante aceita fica no manifesto (`consulta_aceita`) |
 | Código do Pronaf | não fixado: resolvido a cada execução em `ProgramaSubprogramaRegiaoUF` pelo `nomePrograma` contendo “PRONAF”; precisa ser único |
 | Representação da UF e do ano | detectada empiricamente na primeira consulta (`nomeUF eq 'PI'`, `cdEstado eq 'PI'`… e ano como texto ou número) e registrada no manifesto (`filtro_uf`) |
 | Conversão de códigos | `cdMunicipio` (código do BCB) → código IBGE de 7 dígitos via `codMunicIbge` (7 ou 6 dígitos) ou, na falta, nome normalizado; tabela publicada em `public/data/meta/conversao_municipios_sicor.csv` |

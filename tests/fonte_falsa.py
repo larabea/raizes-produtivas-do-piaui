@@ -221,9 +221,11 @@ def _grade() -> dict:
 
 
 class FonteFalsa:
-    def __init__(self, falhar: set[str] | None = None, alterar_pam: bool = False, recusar_paginas_grandes: bool = False):
+    def __init__(self, falhar: set[str] | None = None, alterar_pam: bool = False, recusar_paginas_grandes: bool = False,
+                 exigir_mes: bool = False):
         self.falhar = falhar or set()
         self.recusar = recusar_paginas_grandes
+        self.exigir_mes = exigir_mes   # simula HTTP 500 em consultas anuais grandes
         self.alterar_pam = alterar_pam
         self.chamadas: list[str] = []
 
@@ -273,6 +275,11 @@ class FonteFalsa:
                 return {"value": []}
             recurso = u.path.rsplit("/", 1)[-1]
             linhas = _sicor_uf(ano) if recurso == "ProgramaSubprogramaRegiaoUF" else _sicor_linhas(ano)
+            mm = re.search(r"MesEmissao eq '(\d{2})'", filtro)
+            if mm:
+                linhas = [l for l in linhas if l["MesEmissao"] == mm.group(1)]
+            elif self.exigir_mes and int(q.get("$top", 0)) > 5:
+                raise FonteIndisponivel("HTTP 500: 'Erro desconhecido' (simulado)")
             skip, top = int(q.get("$skip", 0)), int(q.get("$top", 1000))
             return {"value": linhas[skip: skip + top]}
         raise FonteIndisponivel(f"URL não prevista na fonte falsa: {url}")

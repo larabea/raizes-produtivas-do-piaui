@@ -80,17 +80,21 @@ def _coletar_ano(ctx: Contexto, ano: int) -> tuple[dict, Validacao, int]:
             continue  # quantidades de culturas com unidades diferentes não são somáveis
         ev, es, _ = estado.get((prod, var), (None, "indisponivel", ""))
         if nao_num == 0 and es in ("ok", "zero") and ev is not None:
-            checados += 1
-            tol = c["tolerancia_valor"] if var == "valor" else c["tolerancia_area_quantidade"]
             soma = soma or 0.0
             rel = abs(soma - ev) / max(abs(ev), 1.0)
-            chave = "valor" if var == "valor" else "outras"
-            maior[chave] = max(maior[chave], rel)
-            if not quase_igual(soma, ev, rel=tol, abs_=2.0):
+            if var == "valor":
+                # O IBGE calcula o valor estadual da PAM de forma independente (não é a soma
+                # dos municípios). A diferença é registrada, mas não reprova o lote.
+                maior["valor"] = max(maior["valor"], rel)
+                continue
+            checados += 1
+            maior["outras"] = max(maior["outras"], rel)
+            if not quase_igual(soma, ev, rel=c["tolerancia_area_quantidade"], abs_=2.0):
                 divergentes.append(f"{prod}/{var}: {soma} × {ev}")
-    val.checar("soma municipal = total estadual", not divergentes,
-               f"{checados} combinações verificadas; maior diferença relativa: valor {maior['valor']:.2%}, "
-               f"área/quantidade {maior['outras']:.2%}; divergências acima da tolerância: {divergentes[:3]}")
+    val.checar("soma municipal = total estadual (área e quantidade)", not divergentes,
+               f"{checados} combinações verificadas; maior diferença {maior['outras']:.2%}; divergências: {divergentes[:3]}")
+    val.checar("valor estadual × soma municipal (informativo)", True,
+               f"maior diferença relativa {maior['valor']:.2%}; o total do Piauí exibido é o valor estadual oficial")
     val.exigir()
 
     culturas: dict[str, dict] = {}

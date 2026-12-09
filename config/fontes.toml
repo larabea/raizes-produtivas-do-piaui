@@ -46,11 +46,10 @@ variaveis = { area_colhida = 216, quantidade = 214, valor = 215 }
 unidade_valor_esperada = "Mil Reais"
 ano_inicial = 2010
 anos_revisao = 2
-# Totalização (soma municipal × total estadual). Área e quantidade devem bater;
-# o valor estadual da PAM não é a soma exata dos municípios (diferenças observadas
-# de 0,1% a 0,3% na coleta real de 2010), por isso tem tolerância maior.
+# Totalização: área e quantidade municipais devem somar o total estadual (diferença
+# observada na coleta real: 0,00%). O valor estadual da PAM é calculado pelo IBGE de forma
+# independente (diferenças de até 14% em culturas pequenas em 2010) e só é registrado.
 tolerancia_area_quantidade = 0.002
-tolerancia_valor = 0.02
 autenticacao = "nenhuma"
 
 [censo]

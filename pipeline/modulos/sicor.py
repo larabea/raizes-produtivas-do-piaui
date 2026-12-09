@@ -44,34 +44,59 @@ class Sicor:
         self.pronaf: str | None = None
         self.nome_pronaf: str | None = None
         self.variante: dict | None = None
+        self.formato_mes: str | None = None
 
     def _get(self, recurso: str, filtro: str, select: list[str] | None = None, orderby: str | None = None) -> list[dict]:
-        """Busca paginada. Se a fonte recusar a forma da consulta (erro persistente), tenta
-        variantes mais leves: páginas menores, sem ordenação e sem $select."""
+        """Busca paginada com variantes progressivamente mais leves.
+
+        A API respondeu HTTP 500 ("Erro desconhecido") a consultas anuais paginadas, embora aceite
+        consultas pequenas sem $skip. Por isso: (1) a primeira página nunca envia $skip;
+        (2) se a consulta anual falhar, ela é dividida por mês de emissão."""
         maior = int(self.c["pagina"])
-        variantes = []
-        for tam in sorted({maior, 1000, 200}, reverse=True):
-            variantes.append((tam, select, orderby))
-        variantes += [(1000, None, None), (200, None, None)]
+        variantes = [("ano", maior, select, orderby), ("ano", 1000, None, None),
+                     ("mes", maior, None, None), ("mes", 1000, None, None)]
         erros = []
-        for tam, sel, ordem in variantes:
+        for modo, tam, sel, ordem in variantes:
             try:
-                linhas = self._paginar(recurso, filtro, tam, sel, ordem)
+                if modo == "ano":
+                    linhas = self._paginar(recurso, filtro, tam, sel, ordem)
+                else:
+                    linhas = []
+                    for m in range(1, 13):
+                        linhas += self._paginar(recurso, f"{filtro} and MesEmissao eq {self._mes(recurso, filtro, m)}", tam, None, None)
                 if erros:
-                    log.warning("consulta aceita com página %d%s%s após: %s", tam, "" if sel else ", sem $select",
-                                "" if ordem else ", sem $orderby", " | ".join(erros))
-                self.variante = {"pagina": tam, "select": bool(sel), "orderby": bool(ordem)}
+                    log.warning("consulta aceita (%s, página %d) após: %s", modo, tam, " | ".join(erros))
+                self.variante = {"divisao": modo, "pagina": tam, "select": bool(sel), "orderby": bool(ordem)}
                 return linhas
             except (FonteIndisponivel, RequisicaoInvalida) as e:
-                erros.append(str(e)[:160])
-                log.warning("variante página=%d select=%s orderby=%s falhou: %s", tam, bool(sel), bool(ordem), str(e)[:200])
+                erros.append(f"[{modo}/{tam}] {str(e)[:140]}")
+                log.warning("variante %s página=%d select=%s falhou: %s", modo, tam, bool(sel), str(e)[:200])
         raise FonteIndisponivel("todas as variantes de consulta falharam: " + " | ".join(erros))
+
+    def _mes(self, recurso: str, filtro: str, mes: int) -> str:
+        """Descobre uma vez como a fonte representa MesEmissao ('01', '1' ou número)."""
+        if self.formato_mes is None:
+            for fmt in ("'{:02d}'", "'{}'", "{}"):
+                try:
+                    url = _url(self.c["endpoint_base"], recurso,
+                               {"$format": "json", "$filter": f"{filtro} and MesEmissao eq {fmt.format(1)}", "$top": "5"})
+                    dados = self.ctx.http.get_json(url)
+                except RequisicaoInvalida:
+                    continue
+                if isinstance(dados, dict) and dados.get("value"):
+                    self.formato_mes = fmt
+                    break
+            if self.formato_mes is None:
+                raise FonteIndisponivel("formato de MesEmissao não identificado")
+        return self.formato_mes.format(mes)
 
     def _paginar(self, recurso: str, filtro: str, tam: int, select: list[str] | None, orderby: str | None) -> list[dict]:
         saida: list[dict] = []
         skip = 0
         while True:
-            params = {"$format": "json", "$filter": filtro, "$top": str(tam), "$skip": str(skip)}
+            params = {"$format": "json", "$filter": filtro, "$top": str(tam)}
+            if skip:
+                params["$skip"] = str(skip)
             if select:
                 params["$select"] = ",".join(select)
             if orderby:
