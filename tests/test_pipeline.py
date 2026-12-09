@@ -199,3 +199,15 @@ def test_estado_inicial(tmp_path):
     run.estado_inicial(tmp_path)
     man = ler_json(tmp_path / "meta" / "manifest.json")
     assert all(m["status"] == "indisponivel" and m["como_habilitar"] for m in man["modulos"].values())
+
+
+def test_sicor_reduz_pagina_quando_fonte_recusa(primeira, tmp_path):
+    _, stg, _ = primeira
+    pub = tmp_path / "pub"
+    promover.promover(stg, pub, permitir_fixture=True)
+    stg2 = tmp_path / "stg"
+    assert rodar(stg2, pub, FonteFalsa(recusar_paginas_grandes=True)) == 0
+    man = ler_json(stg2 / "meta" / "manifest.json")
+    assert man["modulos"]["sicor"]["status"] == "disponivel"
+    assert man["modulos"]["sicor"]["consulta_aceita"]["pagina"] <= 1000
+    assert (stg2 / "credito" / "pronaf" / "anual.json").read_bytes() == (pub / "credito" / "pronaf" / "anual.json").read_bytes()

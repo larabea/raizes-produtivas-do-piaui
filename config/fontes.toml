@@ -46,6 +46,11 @@ variaveis = { area_colhida = 216, quantidade = 214, valor = 215 }
 unidade_valor_esperada = "Mil Reais"
 ano_inicial = 2010
 anos_revisao = 2
+# Totalização (soma municipal × total estadual). Área e quantidade devem bater;
+# o valor estadual da PAM não é a soma exata dos municípios (diferenças observadas
+# de 0,1% a 0,3% na coleta real de 2010), por isso tem tolerância maior.
+tolerancia_area_quantidade = 0.002
+tolerancia_valor = 0.02
 autenticacao = "nenhuma"
 
 [censo]
@@ -87,7 +92,8 @@ campos_municipal = [
 padrao_nome_programa = "PRONAF"
 ano_inicial = 2013
 anos_revisao = 2
-pagina = 10000
+# páginas menores são tentadas automaticamente se a fonte recusar esta
+pagina = 5000
 tolerancia_totalizacao = 0.005
 autenticacao = "nenhuma"
 

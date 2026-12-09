@@ -52,7 +52,7 @@ const sicor = m.modulos.sicor;
         <li>Chaves: código IBGE de sete dígitos da UF 22; ausência de duplicatas por município, categoria e período.</li>
         <li>Cobertura: 224 municípios em cada lote do IBGE; todos os registros do SICOR associados a municípios do Piauí.</li>
         <li>Unidades: hectares para área, mil reais para valor, unidade única por cultura e ano para quantidade, “Unidades” no Censo.</li>
-        <li>Totalização: soma municipal igual ao total estadual (PAM, Censo e SICOR) quando não há valores suprimidos; total = familiar + não familiar; familiar = Pronaf B + Pronaf V + não pronafiano.</li>
+        <li>Totalização: soma municipal igual ao total estadual quando não há valores suprimidos. No Censo, sem tolerância; no SICOR, até 0,5%; na PAM, até 0,2% para área e quantidade e até 2% para o valor da produção, porque o IBGE publica o valor estadual com pequenas diferenças em relação à soma dos municípios (0,1% a 0,3% observados). A maior diferença encontrada fica registrada no manifesto. Também se verifica: total = familiar + não familiar; familiar = Pronaf B + Pronaf V + não pronafiano.</li>
         <li>Idempotência: arquivos gerados de forma determinística; reexecutar a mesma competência produz os mesmos bytes.</li>
       </ul>
       <p>Cada módulo é validado isoladamente. Se uma fonte estiver fora do ar ou um lote for reprovado, a última versão válida daquele módulo é mantida e a falha fica registrada no manifesto. A nova versão só é publicada depois que o lote e o build do site passam.</p>

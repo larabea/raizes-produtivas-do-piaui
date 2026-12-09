@@ -94,6 +94,8 @@ def _sidra_pam(caminho: dict) -> list[dict]:
                                 if pcod in ("0", p):
                                     x = _pam_mun(ano, mcd, p)[idx]
                                     tot += int(x) if x.isdigit() else (37 if x == "X" else 0)
+                        if idx == 2 and tot:
+                            tot = round(tot * 1.003)   # IBGE: valor estadual difere levemente da soma municipal
                         v = str(tot) if tot else "-"
                 unidade = un or (uq or "Toneladas")
                 linhas.append({"NC": "6" if municipal else "3", "NN": "Município" if municipal else "Unidade da Federação",
@@ -219,8 +221,9 @@ def _grade() -> dict:
 
 
 class FonteFalsa:
-    def __init__(self, falhar: set[str] | None = None, alterar_pam: bool = False):
+    def __init__(self, falhar: set[str] | None = None, alterar_pam: bool = False, recusar_paginas_grandes: bool = False):
         self.falhar = falhar or set()
+        self.recusar = recusar_paginas_grandes
         self.alterar_pam = alterar_pam
         self.chamadas: list[str] = []
 
@@ -257,6 +260,8 @@ class FonteFalsa:
                 return _ipca()
         if u.netloc == "olinda.bcb.gov.br":
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            if self.recusar and "$select" in q and int(q.get("$top", 0)) > 1000:
+                raise FonteIndisponivel("HTTP 500: 'erro interno' (simulado)")
             filtro = q.get("$filter", "")
             if "nomeUF eq 'PI'" not in filtro:
                 return {"value": []}

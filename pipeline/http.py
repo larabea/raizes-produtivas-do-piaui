@@ -81,7 +81,7 @@ class ClienteHttp:
                     self._gravar_cache(url, dados)
                     return dados
                 if r.status_code in (429, 500, 502, 503, 504):
-                    ultimo_erro = f"HTTP {r.status_code}"
+                    ultimo_erro = f"HTTP {r.status_code}: {r.text[:200]!r}"
                     retry_after = r.headers.get("Retry-After")
                     if retry_after and retry_after.isdigit():
                         espera = max(espera, min(int(retry_after), self.espera_maxima))
@@ -95,4 +95,4 @@ class ClienteHttp:
                 log.warning("falha (%s); nova tentativa em %.0fs", ultimo_erro, espera)
                 time.sleep(espera)
                 espera = min(espera * self.fator, self.espera_maxima)
-        raise FonteIndisponivel(f"{url} indisponível após {self.max_tentativas} tentativas ({ultimo_erro})")
+        raise FonteIndisponivel(f"{ultimo_erro} – fonte indisponível após {self.max_tentativas} tentativas: {url}")

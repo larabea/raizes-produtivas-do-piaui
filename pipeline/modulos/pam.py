@@ -74,15 +74,23 @@ def _coletar_ano(ctx: Contexto, ano: int) -> tuple[dict, Validacao, int]:
     """).fetchall()
     divergentes = []
     checados = 0
+    maior = {"valor": 0.0, "outras": 0.0}
     for prod, var, soma, nao_num in somas:
         if prod == "0" and var == "quantidade":
             continue  # quantidades de culturas com unidades diferentes não são somáveis
         ev, es, _ = estado.get((prod, var), (None, "indisponivel", ""))
         if nao_num == 0 and es in ("ok", "zero") and ev is not None:
             checados += 1
-            if not quase_igual(soma or 0.0, ev, rel=0.001, abs_=2.0):
+            tol = c["tolerancia_valor"] if var == "valor" else c["tolerancia_area_quantidade"]
+            soma = soma or 0.0
+            rel = abs(soma - ev) / max(abs(ev), 1.0)
+            chave = "valor" if var == "valor" else "outras"
+            maior[chave] = max(maior[chave], rel)
+            if not quase_igual(soma, ev, rel=tol, abs_=2.0):
                 divergentes.append(f"{prod}/{var}: {soma} × {ev}")
-    val.checar("soma municipal = total estadual", not divergentes, f"{checados} combinações verificadas; divergências: {divergentes[:3]}")
+    val.checar("soma municipal = total estadual", not divergentes,
+               f"{checados} combinações verificadas; maior diferença relativa: valor {maior['valor']:.2%}, "
+               f"área/quantidade {maior['outras']:.2%}; divergências acima da tolerância: {divergentes[:3]}")
     val.exigir()
 
     culturas: dict[str, dict] = {}

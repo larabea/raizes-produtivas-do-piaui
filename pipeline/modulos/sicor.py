@@ -17,7 +17,7 @@ from collections import defaultdict
 from urllib.parse import quote
 
 from ..contexto import Contexto, normalizar_nome
-from ..http import RequisicaoInvalida
+from ..http import FonteIndisponivel, RequisicaoInvalida
 from ..saida import arredondar, escrever_json, hash_arquivo, ler_json
 from ..validacao import Validacao, quase_igual
 
@@ -43,9 +43,31 @@ class Sicor:
         self.filtro_uf: tuple[str, str, bool] | None = None   # (campo, valor, ano_como_texto)
         self.pronaf: str | None = None
         self.nome_pronaf: str | None = None
+        self.variante: dict | None = None
 
     def _get(self, recurso: str, filtro: str, select: list[str] | None = None, orderby: str | None = None) -> list[dict]:
-        tam = int(self.c["pagina"])
+        """Busca paginada. Se a fonte recusar a forma da consulta (erro persistente), tenta
+        variantes mais leves: páginas menores, sem ordenação e sem $select."""
+        maior = int(self.c["pagina"])
+        variantes = []
+        for tam in sorted({maior, 1000, 200}, reverse=True):
+            variantes.append((tam, select, orderby))
+        variantes += [(1000, None, None), (200, None, None)]
+        erros = []
+        for tam, sel, ordem in variantes:
+            try:
+                linhas = self._paginar(recurso, filtro, tam, sel, ordem)
+                if erros:
+                    log.warning("consulta aceita com página %d%s%s após: %s", tam, "" if sel else ", sem $select",
+                                "" if ordem else ", sem $orderby", " | ".join(erros))
+                self.variante = {"pagina": tam, "select": bool(sel), "orderby": bool(ordem)}
+                return linhas
+            except (FonteIndisponivel, RequisicaoInvalida) as e:
+                erros.append(str(e)[:160])
+                log.warning("variante página=%d select=%s orderby=%s falhou: %s", tam, bool(sel), bool(ordem), str(e)[:200])
+        raise FonteIndisponivel("todas as variantes de consulta falharam: " + " | ".join(erros))
+
+    def _paginar(self, recurso: str, filtro: str, tam: int, select: list[str] | None, orderby: str | None) -> list[dict]:
         saida: list[dict] = []
         skip = 0
         while True:
@@ -101,11 +123,8 @@ class Sicor:
         campo_prog = f"cdPrograma eq '{self.pronaf}'"
         filtro = self._filtro(ano, campo_prog)
         rec = self.c["recurso_municipal"]
-        try:
-            return self._get(rec, filtro, self.c["campos_municipal"], orderby="MesEmissao,cdMunicipio")
-        except RequisicaoInvalida:
-            log.warning("$orderby recusado; repetindo sem ordenação (a totalização confere a paginação)")
-            return self._get(rec, filtro, self.c["campos_municipal"])
+        # se a ordenação for recusada, as variantes seguintes dispensam; a totalização confere a paginação
+        return self._get(rec, filtro, self.c["campos_municipal"], orderby="MesEmissao,cdMunicipio")
 
 
 def _num(x) -> float:
@@ -285,6 +304,7 @@ def executar(ctx: Contexto) -> dict:
         "periodo_coberto": f"{anual['anos'][0]}-01 a {anual['ultimo_mes']}" if anual["anos"] else "",
         "programa": {"cdPrograma": s.pronaf, "nomePrograma": s.nome_pronaf},
         "filtro_uf": {"campo": s.filtro_uf[0], "valor": s.filtro_uf[1], "ano_como_texto": s.filtro_uf[2]},
+        "consulta_aceita": s.variante,
         "anos_coletados_nesta_execucao": a_coletar,
         "anos_alterados_nesta_execucao": alterados,
         "linhas": linhas,
