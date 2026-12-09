@@ -1,0 +1,148 @@
+---
+import Base from '../layouts/Base.astro';
+import { competenciaBr, dataBr, destaques, manifesto } from '../lib/servidor';
+
+const m = manifesto();
+const d = destaques();
+const mod = (n: string) => m.modulos[n];
+const disp = (n: string) => mod(n)?.status === 'disponivel';
+const algum = Object.values(m.modulos).some((x) => x.status === 'disponivel');
+const base = import.meta.env.BASE_URL;
+---
+<Base titulo="Raízes Produtivas do Piauí" atual="painel">
+  <section class="abertura">
+    <div class="contencao">
+      <h1>Raízes Produtivas do Piauí</h1>
+      <p class="subtitulo">Monitor da agricultura familiar, da produção municipal e do crédito Pronaf.</p>
+      <p class="explica">Reúne, para os 224 municípios do Piauí, a presença de estabelecimentos familiares no Censo Agropecuário, a produção anual das lavouras e os contratos do Pronaf registrados no Banco Central. As três bases têm datas de referência diferentes e são mostradas separadamente.</p>
+      <ul class="status" aria-label="Competências mais recentes">
+        <li>Produção agrícola: <strong>{disp('pam') ? mod('pam').competencia : 'indisponível'}</strong></li>
+        <li>Censo Agropecuário: <strong>{disp('censo') ? '2017' : 'indisponível'}</strong></li>
+        <li>Crédito Pronaf: <strong>{disp('sicor') ? `até ${competenciaBr(mod('sicor').competencia)}` : 'indisponível'}</strong></li>
+        <li>Última coleta bem-sucedida: <strong>{dataBr(m.ultima_coleta_bem_sucedida)}</strong></li>
+      </ul>
+      {!algum && (
+        <p class="aviso" role="status">Ainda não há dados publicados. Esta versão foi gerada sem acesso às APIs oficiais; os módulos aparecem como indisponíveis até a primeira execução do workflow “Atualizar dados”. Veja <a href={`${base}dados/`}>Dados e fontes</a>.</p>
+      )}
+    </div>
+  </section>
+
+  <section class="mudou" aria-labelledby="t-mudou">
+    <div class="contencao">
+      <h2 id="t-mudou">O que mudou</h2>
+      {d.length ? (
+        <ul class="mudou-lista">
+          {d.map((x) => (
+            <li class={x.id.startsWith('pam') ? 'prod' : ''}>
+              <h3>{x.titulo}</h3>
+              <p>{x.texto}</p>
+              <dl>
+                <dt>Período</dt><dd>{x.periodo}</dd>
+                <dt>Território</dt><dd>{x.territorio}</dd>
+                <dt>Indicador</dt><dd>{x.indicador}</dd>
+                <dt>Comparação</dt><dd>{x.comparacao}</dd>
+                <dt>Fonte</dt><dd>{x.fonte}</dd>
+              </dl>
+              {x.link && <p><a href={`${base}${x.link}#painel`}>Ver no painel</a></p>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="nota">Nenhum destaque calculado: os destaques são gerados automaticamente a partir da publicação mais recente de cada base e só aparecem quando há dados válidos para comparar.</p>
+      )}
+    </div>
+  </section>
+
+  <section id="painel" class="painel" aria-labelledby="t-painel">
+    <div class="contencao">
+      <h2 id="t-painel">Painel</h2>
+      <div class="abas" role="tablist" aria-label="Visões do painel">
+        <button type="button" role="tab" id="aba-familiar" data-visao="familiar" aria-controls="painel-conteudo" aria-selected="true">Agricultura familiar</button>
+        <button type="button" role="tab" id="aba-producao" data-visao="producao" aria-controls="painel-conteudo" aria-selected="false" tabindex="-1">Produção municipal</button>
+        <button type="button" role="tab" id="aba-credito" data-visao="credito" aria-controls="painel-conteudo" aria-selected="false" tabindex="-1">Crédito Pronaf</button>
+        <button type="button" role="tab" id="aba-comparacao" data-visao="comparacao" aria-controls="painel-conteudo" aria-selected="false" tabindex="-1">Comparação territorial</button>
+      </div>
+
+      <div id="painel-conteudo" role="tabpanel" aria-labelledby="aba-familiar" tabindex="-1">
+        <details class="filtros" id="filtros" open>
+          <summary>Filtros</summary>
+          <div class="filtros-grade">
+            <div class="campo"><label for="f-ano">Período</label><select id="f-ano"></select></div>
+            <div class="campo"><label for="f-td">Abrangência territorial</label><select id="f-td" aria-describedby="f-td-ajuda"></select><span class="ajuda" id="f-td-ajuda"></span></div>
+            <div class="campo"><label for="f-ind">Indicador</label><select id="f-ind"></select></div>
+            <div class="campo" hidden><label for="f-cult">Cultura</label><select id="f-cult"></select></div>
+            <div class="campo" hidden><label for="f-fin">Finalidade</label><select id="f-fin"></select></div>
+            <div class="campo" hidden><label for="f-int">Intervalo</label><select id="f-int"></select></div>
+            <div class="campo" hidden><label for="f-mon">Valores</label><select id="f-mon"></select></div>
+            <div class="campo"><label for="f-busca">Buscar município</label><input id="f-busca" type="search" list="lista-municipios" autocomplete="off" placeholder="Digite o nome" /><datalist id="lista-municipios"></datalist></div>
+          </div>
+          <div class="filtros-grade" style="grid-template-columns: 1fr auto; align-items:center">
+            <div><span class="sr-only">Municípios em comparação:</span><ul class="chips" id="comparados" aria-label="Municípios em comparação (até três)"></ul></div>
+            <div class="acoes">
+              <button type="button" class="botao" id="b-comparar">Adicionar à comparação</button>
+              <button type="button" class="botao" id="b-link">Copiar link</button>
+              <button type="button" class="botao primario" id="b-limpar">Limpar filtros</button>
+            </div>
+          </div>
+        </details>
+
+        <div id="vazio-mapas" class="estado-vazio" hidden></div>
+        <div id="conteudo-mapas">
+          <div class="grade-painel">
+            <div class="coluna-mapa">
+              <div class="mapa-opcoes">
+                <label><input type="checkbox" id="f-dup" /> Comparar dois mapas lado a lado</label>
+                <div id="opcoes-mapa2" class="mapa-opcoes" hidden>
+                  <div class="campo"><label for="f-l2">Camada do 2º mapa</label><select id="f-l2"></select></div>
+                  <div class="campo"><label for="f-a2">Ano do 2º mapa</label><select id="f-a2"></select></div>
+                </div>
+              </div>
+              <div class="mapas" id="mapas">
+                <figure class="mapa-bloco" style="margin:0">
+                  <div class="mapa-cab"><h3 id="mapa1-titulo">Carregando…</h3><p id="mapa1-sub"></p></div>
+                  <div class="mapa" id="mapa1"></div>
+                  <ul class="legenda" id="mapa1-legenda" aria-label="Legenda do mapa 1"></ul>
+                </figure>
+                <figure class="mapa-bloco" id="bloco-mapa-2" style="margin:0" hidden>
+                  <div class="mapa-cab"><h3 id="mapa2-titulo"></h3><p id="mapa2-sub"></p></div>
+                  <div class="mapa" id="mapa2"></div>
+                  <ul class="legenda" id="mapa2-legenda" aria-label="Legenda do mapa 2"></ul>
+                </figure>
+              </div>
+              <p class="dica-mapa" id="nota-escala"></p>
+              <p class="dica-mapa">Clique em um município para selecioná-lo. A tabela abaixo apresenta as mesmas informações do mapa e pode ser usada pelo teclado.</p>
+            </div>
+            <aside class="coluna-resumo" aria-label="Resumo territorial">
+              <div class="resumo" id="resumo"></div>
+            </aside>
+          </div>
+          <div id="graficos"></div>
+        </div>
+
+        <div class="tabela-bloco" id="tabela-bloco">
+          <div class="tabela-cab">
+            <div><h3 id="tabela-titulo">Tabela</h3><p class="nota" id="tabela-sub"></p></div>
+            <div class="acoes">
+              <button type="button" class="botao" id="b-csv">Baixar CSV do recorte</button>
+              <a class="botao" id="l-fonte" href="#" rel="noopener">Fonte oficial</a>
+              <a class="botao" id="l-ficha" href="#" hidden>Ficha do município</a>
+            </div>
+          </div>
+          <div class="tabela-rolagem" tabindex="0" role="region" aria-labelledby="tabela-titulo"><table id="tabela"></table></div>
+        </div>
+        <p id="aviso-vivo" class="sr-only" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import '../scripts/painel';
+</script>
+
+<style is:global>
+  .link-mun { font: inherit; background: none; border: 0; padding: 0; color: var(--petroleo); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
+  .link-mun[aria-pressed='true'] { font-weight: 700; }
+  .popup-mapa .maplibregl-popup-content { font-family: var(--fonte); font-size: .85rem; padding: .4rem .6rem; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+  tfoot th, tfoot td { background: var(--fundo-2); font-weight: 700; position: sticky; bottom: 0; }
+</style>

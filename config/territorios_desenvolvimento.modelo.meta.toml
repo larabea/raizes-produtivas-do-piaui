@@ -1,0 +1,8 @@
+# Copie para config/territorios_desenvolvimento.meta.toml somente após conferir a composição
+# municipal no texto legal vigente publicado pelo Estado do Piauí.
+referencia_legal = ""      # ex.: número e data da lei estadual vigente
+data_referencia = ""       # data da norma (AAAA-MM-DD)
+url_fonte = ""             # endereço oficial do texto legal (site do Governo/ALEPI/Diário Oficial)
+verificado_por = ""        # nome de quem conferiu município a município
+data_verificacao = ""      # AAAA-MM-DD
+cobertura = "224 municípios"

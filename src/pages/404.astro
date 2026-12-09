@@ -1,0 +1,10 @@
+---
+import Base from '../layouts/Base.astro';
+const base = import.meta.env.BASE_URL;
+---
+<Base titulo="Página não encontrada">
+  <div class="contencao texto">
+    <h1>Página não encontrada</h1>
+    <p>O endereço solicitado não existe. <a href={base}>Voltar ao painel</a>.</p>
+  </div>
+</Base>

@@ -1,0 +1,57 @@
+---
+import '../styles/global.css';
+import { manifesto } from '../lib/servidor';
+
+interface Props { titulo: string; descricao?: string; atual?: 'painel' | 'metodologia' | 'dados'; semMenu?: boolean }
+const { titulo, descricao = 'Monitor da agricultura familiar, da produção municipal e do crédito Pronaf no Piauí.', atual, semMenu = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const m = manifesto();
+const tituloCompleto = titulo === 'Raízes Produtivas do Piauí' ? titulo : `${titulo} · Raízes Produtivas do Piauí`;
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{tituloCompleto}</title>
+    <meta name="description" content={descricao} />
+    <meta name="theme-color" content="#0f4c5c" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <meta property="og:title" content={tituloCompleto} />
+    <meta property="og:description" content={descricao} />
+    <meta property="og:type" content="website" />
+  </head>
+  <body data-base={base}>
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+    {!semMenu && (
+      <header class="topo">
+        <div class="contencao">
+          <a class="marca" href={base} aria-label="Raízes Produtivas do Piauí – página inicial">
+            <span class="marca-sigla" aria-hidden="true">RP</span>
+            <span class="marca-nome">Raízes Produtivas <em>do Piauí</em></span>
+          </a>
+          <nav class="nav" aria-label="Navegação principal">
+            <a href={`${base}#painel`} aria-current={atual === 'painel' ? 'page' : undefined}>Painel</a>
+            <a href={`${base}metodologia/`} aria-current={atual === 'metodologia' ? 'page' : undefined}>Metodologia</a>
+            <a href={`${base}dados/`} aria-current={atual === 'dados' ? 'page' : undefined}>Dados e fontes</a>
+          </nav>
+        </div>
+      </header>
+    )}
+    {m.fixture && (
+      <div class="contencao"><p class="aviso teste" role="alert">ATENÇÃO: esta compilação usa DADOS FICTÍCIOS DE TESTE e não pode ser publicada.</p></div>
+    )}
+    <main id="conteudo">
+      <slot />
+    </main>
+    {!semMenu && (
+      <footer class="rodape">
+        <div class="contencao">
+          <p><strong>Raízes Produtivas do Piauí</strong> é um projeto independente de Lara Beatriz de Carvalho Silva. Não é publicação oficial de órgão público e não tem vínculo com as instituições produtoras dos dados.</p>
+          <p>Fontes: IBGE (Localidades, Malhas, Produção Agrícola Municipal, Censo Agropecuário 2017, IPCA) e Banco Central do Brasil (SICOR – Matriz de Dados do Crédito Rural). Veja <a href={`${base}dados/`}>Dados e fontes</a> e <a href={`${base}metodologia/`}>Metodologia</a>.</p>
+          <p>Código sob licença MIT. Dados derivados das fontes citadas, sob as licenças de cada fonte.</p>
+        </div>
+      </footer>
+    )}
+  </body>
+</html>

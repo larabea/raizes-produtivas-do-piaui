@@ -1,0 +1,70 @@
+---
+import Base from '../../layouts/Base.astro';
+import { competenciaBr, manifesto } from '../../lib/servidor';
+const m = manifesto();
+const ipca = m.modulos.ipca;
+const sicor = m.modulos.sicor;
+---
+<Base titulo="Metodologia" atual="metodologia">
+  <div class="contencao">
+    <article class="texto">
+      <h1>Metodologia</h1>
+      <p>O Raízes Produtivas do Piauí combina três bases públicas com naturezas e datas diferentes. Elas são processadas e exibidas separadamente: o painel compara municípios dentro de cada base e, na visão de comparação territorial, relaciona bases distintas apenas por meio de razões explicitamente rotuladas.</p>
+
+      <h2>Unidade territorial e chave</h2>
+      <p>Os 224 municípios do Piauí são identificados pelo código IBGE de sete dígitos, obtido na API de Localidades do IBGE. Fontes que usam outro código passam por uma tabela de conversão explícita: no crédito rural, o código de município do SICOR (<code>cdMunicipio</code>) é convertido pelo campo <code>codMunicIbge</code> (com sete ou seis dígitos) e, apenas na falta dele, pelo nome normalizado. A tabela resultante é publicada em <code>data/meta/conversao_municipios_sicor.csv</code> com o método usado em cada linha. Registros que não puderem ser associados a um município do Piauí reprovam o lote.</p>
+      <p>A geometria vem da API de Malhas do IBGE (versão 3), na qualidade “mínima”, que é a generalização topológica do próprio IBGE e evita frestas entre municípios vizinhos. As coordenadas são arredondadas para quatro casas decimais (cerca de 11 m) e o arquivo publicado é identificado por seu hash SHA-256.</p>
+
+      <h2>Bases e indicadores</h2>
+      <h3>Agricultura familiar – Censo Agropecuário 2017</h3>
+      <p>Tabela SIDRA 6778, variável 183 (número de estabelecimentos agropecuários), classificação 829 (tipologia), com as demais classificações fixadas no total. Categorias: total; agricultura familiar (subdividida em Pronaf B, Pronaf V e não pronafiano); não familiar. A participação da agricultura familiar é a razão entre estabelecimentos familiares e o total do município. O período de referência do Censo vai de 1º de outubro de 2016 a 30 de setembro de 2017; a classificação familiar segue a Lei nº 11.326/2006, conforme operacionalizada pelo IBGE.</p>
+      <h3>Produção municipal – Produção Agrícola Municipal (PAM)</h3>
+      <p>Tabela SIDRA 5457, classificação 782 (produto das lavouras temporárias e permanentes), variáveis 216 (área colhida, hectares), 214 (quantidade produzida) e 215 (valor da produção, mil reais). A unidade da quantidade é lida da própria resposta da API e preservada por produto e ano: quantidades de culturas diferentes nunca são somadas. A PAM cobre a produção municipal total, de estabelecimentos familiares e não familiares. A série começa em 2010; a cada execução, os dois anos mais recentes são coletados de novo para incorporar revisões do IBGE.</p>
+      <h3>Crédito Pronaf – SICOR / Banco Central</h3>
+      <p>API Olinda do Banco Central, recurso <code>CusteioInvestimentoComercialIndustrialSemFiltros</code>, que traz no mesmo registro município, ano e mês de emissão, programa e finalidade (custeio, investimento, comercialização e industrialização), com quantidade de contratos e valor contratado. O código do Pronaf é confirmado pelo nome do programa no recurso <code>ProgramaSubprogramaRegiaoUF</code>{sicor?.programa ? ` (código ${sicor.programa.cdPrograma}: ${sicor.programa.nomePrograma})` : ''}. A soma dos municípios é conferida, mês a mês, com o total estadual do Pronaf nesse segundo recurso; divergência acima de 0,5% reprova o lote. Crédito rural total nunca é tratado como Pronaf e totais estaduais nunca são distribuídos entre municípios.</p>
+      <p>O município é o de registro da operação no SICOR. Ausência de registro em um mês publicado significa zero contratos. Meses ainda não publicados aparecem como indisponíveis. O ano corrente é sinalizado como incompleto; para comparar anos, use o “intervalo equivalente”, que soma os mesmos meses (janeiro até o último mês publicado) em todos os anos. Anos anteriores incompletos são recoletados até ficarem completos, e os dois anos mais recentes são sempre recoletados para incorporar revisões.</p>
+
+      <h2>Valores nominais e reais</h2>
+      <p>Valores nominais estão em reais correntes de cada período. Valores reais usam o IPCA (IBGE, tabela SIDRA 1737, variável 2266, número-índice com base dezembro de 1993 = 100). O mês-base é o último IPCA publicado{ipca?.competencia ? ` (atualmente ${competenciaBr(ipca.competencia)})` : ''}. Para o crédito, cada mês é corrigido pelo fator I(mês-base) ÷ I(mês). Para a PAM, que é anual, usa-se I(mês-base) ÷ média dos 12 índices mensais do ano. Os rótulos indicam sempre se o valor é nominal ou real e o mês-base.</p>
+
+      <h2>Valores especiais</h2>
+      <table>
+        <thead><tr><th>Situação</th><th>Na fonte</th><th>No site</th></tr></thead>
+        <tbody>
+          <tr><td>Zero</td><td>“-” (zero absoluto) ou “0” no SIDRA; ausência de contratos no SICOR</td><td>Branco no mapa; “zero” na tabela</td></tr>
+          <tr><td>Indisponível</td><td>“...” ou “..” no SIDRA; mês não publicado; deflator ausente</td><td>Cinza-claro no mapa; “indisponível” na tabela</td></tr>
+          <tr><td>Suprimido</td><td>“X” no SIDRA (sigilo para evitar identificação)</td><td>Cinza-escuro no mapa; “suprimido pela fonte” na tabela</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Mapas e escalas</h2>
+      <p>Os mapas usam cinco classes por quantis dos valores positivos do recorte. Quando dois mapas são colocados lado a lado com o mesmo indicador e a mesma unidade (por exemplo, o mesmo indicador em anos diferentes), as classes são calculadas sobre o conjunto dos dois mapas e a escala é comum. Com indicadores diferentes, cada mapa tem a própria escala e o site informa isso abaixo dos mapas.</p>
+
+      <h2>Comparação territorial</h2>
+      <p>A visão de comparação relaciona a participação da agricultura familiar (Censo 2017) com contratos ou valor do Pronaf por estabelecimento familiar. A razão mistura um fluxo anual de crédito com um estoque de estabelecimentos medido em 2017, e um mesmo agricultor pode ter vários contratos. A lista “padrões que merecem investigação” apenas identifica municípios com participação familiar acima da mediana e intensidade de Pronaf abaixo da mediana: é um ponto de partida para investigação, não evidência de exclusão.</p>
+
+      <h2>Territórios de Desenvolvimento</h2>
+      <p>O filtro por Território de Desenvolvimento só é habilitado quando a composição municipal está registrada em tabela versionada, com referência legal, data, URL da fonte oficial do Estado do Piauí e registro de quem a verificou, e quando cobre os 224 municípios sem duplicidade. Na versão atual, essa verificação ainda não foi feita e o filtro permanece desabilitado; o painel mostra o recorte municipal e o total do estado.</p>
+
+      <h2>Validação e publicação</h2>
+      <ul>
+        <li>Esquema: dimensões e variáveis esperadas em cada resposta.</li>
+        <li>Chaves: código IBGE de sete dígitos da UF 22; ausência de duplicatas por município, categoria e período.</li>
+        <li>Cobertura: 224 municípios em cada lote do IBGE; todos os registros do SICOR associados a municípios do Piauí.</li>
+        <li>Unidades: hectares para área, mil reais para valor, unidade única por cultura e ano para quantidade, “Unidades” no Censo.</li>
+        <li>Totalização: soma municipal igual ao total estadual (PAM, Censo e SICOR) quando não há valores suprimidos; total = familiar + não familiar; familiar = Pronaf B + Pronaf V + não pronafiano.</li>
+        <li>Idempotência: arquivos gerados de forma determinística; reexecutar a mesma competência produz os mesmos bytes.</li>
+      </ul>
+      <p>Cada módulo é validado isoladamente. Se uma fonte estiver fora do ar ou um lote for reprovado, a última versão válida daquele módulo é mantida e a falha fica registrada no manifesto. A nova versão só é publicada depois que o lote e o build do site passam.</p>
+
+      <h2>Limitações</h2>
+      <ul>
+        <li>As três bases têm datas de referência diferentes e não devem ser lidas como um mesmo momento.</li>
+        <li>Número de contratos não equivale a número de agricultores ou de estabelecimentos atendidos.</li>
+        <li>O município do crédito é o informado no registro da operação, que pode diferir do local do estabelecimento.</li>
+        <li>A PAM é uma estimativa baseada em informações de agentes locais e pode ser revisada pelo IBGE.</li>
+        <li>Valores suprimidos por sigilo não são estimados.</li>
+      </ul>
+    </article>
+  </div>
+</Base>

@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+const base = import.meta.env.BASE_URL;
+---
+<Base titulo="Ficha municipal" semMenu descricao="Ficha de impressão por município: agricultura familiar, culturas e crédito Pronaf.">
+  <article class="ficha" id="ficha" aria-live="polite">
+    <div class="ficha-topo">
+      <div>
+        <p class="nota" style="margin:0">Raízes Produtivas do Piauí · ficha municipal</p>
+        <h1 id="ficha-nome">Carregando…</h1>
+        <p class="nota" id="ficha-cod"></p>
+      </div>
+      <div class="acoes nao-imprimir">
+        <button type="button" class="botao primario" id="b-imprimir">Imprimir / salvar em PDF</button>
+        <a class="botao" id="l-voltar" href={`${base}#painel`}>Voltar ao painel</a>
+      </div>
+    </div>
+    <div id="ficha-corpo"></div>
+    <footer class="nota" style="border-top:1px solid var(--linha);padding-top:.5rem;margin-top:1.5rem">
+      Projeto independente de Lara Beatriz de Carvalho Silva. Fontes: IBGE (Censo Agropecuário 2017, tabela 6778; PAM, tabela 5457; IPCA, tabela 1737) e Banco Central do Brasil (SICOR). Ficha gerada em <span id="ficha-data"></span> a partir dos dados publicados no site.
+    </footer>
+  </article>
+</Base>
+<script>
+  import '../../scripts/ficha';
+</script>

@@ -1,0 +1,91 @@
+---
+import Base from '../../layouts/Base.astro';
+import { arquivosPublicados, competenciaBr, dataBr, manifesto } from '../../lib/servidor';
+const m = manifesto();
+const base = import.meta.env.BASE_URL;
+const ordem = ['localidades', 'malhas', 'territorios', 'censo', 'pam', 'sicor', 'ipca'];
+const arquivos = arquivosPublicados();
+const kb = (b: number) => `${(b / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB`;
+const rotulo: Record<string, string> = { disponivel: 'Disponível', indisponivel: 'Indisponível', pendente: 'Pendente' };
+---
+<Base titulo="Dados e fontes" atual="dados">
+  <div class="contencao">
+    <article class="texto" style="max-width:100%">
+      <h1>Dados e fontes</h1>
+      <p>Todas as informações do site vêm de fontes públicas oficiais e são coletadas por um processo automático no GitHub Actions. O navegador carrega apenas arquivos agregados, divididos por tema e período.</p>
+      <p><strong>Última coleta bem-sucedida:</strong> {dataBr(m.ultima_coleta_bem_sucedida)} · <strong>Manifesto gerado em:</strong> {dataBr(m.gerado_em)}</p>
+
+      <h2>Situação de cada fonte</h2>
+      <div class="tabela-rolagem" style="max-height:none">
+        <table>
+          <caption>Manifesto da última atualização (data/meta/manifest.json)</caption>
+          <thead><tr><th>Módulo</th><th>Situação</th><th>Competência / referência</th><th>Período coberto</th><th>Coleta</th><th class="num">Linhas</th><th>Validação</th></tr></thead>
+          <tbody>
+            {ordem.filter((k) => m.modulos[k]).map((k) => {
+              const x = m.modulos[k];
+              return (
+                <tr>
+                  <th scope="row"><a href={x.fonte_url} rel="noopener">{x.descricao ?? k}</a></th>
+                  <td>{rotulo[x.status] ?? x.status}{x.ultima_tentativa && !x.ultima_tentativa.ok && <><br /><span class="falha">Última tentativa falhou ({dataBr(x.ultima_tentativa.em)})</span></>}</td>
+                  <td>{x.competencia ? competenciaBr(x.competencia) : '—'}</td>
+                  <td>{x.periodo_coberto ?? '—'}</td>
+                  <td>{dataBr(x.coletado_em)}</td>
+                  <td class="num">{x.linhas?.toLocaleString('pt-BR') ?? '—'}</td>
+                  <td>{x.validacao ? (x.validacao.ok ? <span class="ok">Aprovada ({x.validacao.verificacoes.length} verificações)</span> : <span class="falha">Reprovada</span>) : '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {ordem.filter((k) => m.modulos[k] && m.modulos[k].status !== 'disponivel').length > 0 && (
+        <>
+          <h3>Módulos indisponíveis e como habilitar</h3>
+          <dl>
+            {ordem.filter((k) => m.modulos[k] && m.modulos[k].status !== 'disponivel').map((k) => (
+              <>
+                <dt>{m.modulos[k].descricao ?? k}</dt>
+                <dd>{m.modulos[k].motivo} <br /><em>Como habilitar:</em> {m.modulos[k].como_habilitar}</dd>
+              </>
+            ))}
+          </dl>
+        </>
+      )}
+      <h3>Método de coleta</h3>
+      <dl>
+        {ordem.filter((k) => m.modulos[k]?.metodo).map((k) => (<><dt>{m.modulos[k].descricao}</dt><dd><code style="word-break:break-all">{m.modulos[k].metodo}</code></dd></>))}
+      </dl>
+
+      <h2>Fontes oficiais</h2>
+      <ul>
+        <li>IBGE – API de Localidades: <a href="https://servicodados.ibge.gov.br/api/docs/localidades">servicodados.ibge.gov.br/api/docs/localidades</a></li>
+        <li>IBGE – API de Malhas Geográficas v3: <a href="https://servicodados.ibge.gov.br/api/docs/malhas?versao=3">servicodados.ibge.gov.br/api/docs/malhas</a></li>
+        <li>IBGE – Produção Agrícola Municipal, tabela 5457: <a href="https://sidra.ibge.gov.br/tabela/5457">sidra.ibge.gov.br/tabela/5457</a></li>
+        <li>IBGE – Censo Agropecuário 2017, tabela 6778: <a href="https://sidra.ibge.gov.br/tabela/6778">sidra.ibge.gov.br/tabela/6778</a></li>
+        <li>IBGE – IPCA, tabela 1737: <a href="https://sidra.ibge.gov.br/tabela/1737">sidra.ibge.gov.br/tabela/1737</a></li>
+        <li>API SIDRA (documentação): <a href="https://apisidra.ibge.gov.br/">apisidra.ibge.gov.br</a></li>
+        <li>Banco Central do Brasil – Matriz de Dados do Crédito Rural (SICOR): <a href="https://dadosabertos.bcb.gov.br/dataset/matrizdadoscreditorural">dadosabertos.bcb.gov.br/dataset/matrizdadoscreditorural</a></li>
+      </ul>
+      <p>Endpoints, parâmetros, unidades, paginação e autenticação de cada fonte estão documentados em <code>docs/fontes.md</code> e <code>config/fontes.toml</code> no repositório do projeto. Nenhuma fonte exige chave de acesso.</p>
+
+      <h2>Arquivos publicados</h2>
+      <p>Os arquivos abaixo são os mesmos lidos pelo painel. Formato JSON (UTF-8). Convenção de valores: número (inclusive 0), <code>null</code> = indisponível, <code>"X"</code> = suprimido pela fonte. O dicionário de dados está em <code>docs/dicionario-de-dados.md</code>.</p>
+      {arquivos.length ? (
+        <div class="tabela-rolagem">
+          <table>
+            <thead><tr><th>Arquivo</th><th class="num">Tamanho</th></tr></thead>
+            <tbody>{arquivos.map((a) => (<tr><td><a href={`${base}data/${a.rel}`}>{a.rel}</a></td><td class="num">{kb(a.bytes)}</td></tr>))}</tbody>
+          </table>
+        </div>
+      ) : <p class="estado-vazio">Nenhum arquivo publicado ainda.</p>}
+
+      <h2>Licenças e atribuições</h2>
+      <ul>
+        <li>Dados do IBGE: informação pública; cite “Fonte: IBGE” com a pesquisa e a tabela correspondentes.</li>
+        <li>Dados do Banco Central (Portal de Dados Abertos): Open Data Commons Open Database License (ODbL). Os arquivos derivados de crédito publicados aqui seguem a mesma licença.</li>
+        <li>Código do projeto: licença MIT. Bibliotecas: Astro (MIT), MapLibre GL JS (BSD-3-Clause), Apache ECharts (Apache-2.0), fontes Source Sans 3 e Source Serif 4 (SIL OFL 1.1), DuckDB (MIT).</li>
+      </ul>
+      <p>Raízes Produtivas do Piauí é um projeto independente de Lara Beatriz de Carvalho Silva, sem vínculo institucional com os órgãos produtores dos dados.</p>
+    </article>
+  </div>
+</Base>

@@ -1,0 +1,97 @@
+# Configuração versionada das fontes oficiais do Raízes Produtivas do Piauí.
+# Cada bloco documenta endpoint, parâmetros, unidade, período e autenticação.
+# Detalhes e justificativas em docs/fontes.md.
+
+[projeto]
+uf_codigo = "22"
+uf_sigla = "PI"
+municipios_esperados = 224
+user_agent = "raizes-produtivas-do-piaui/1.0 (projeto independente de dados abertos)"
+
+[http]
+timeout_segundos = 90
+max_tentativas = 5
+espera_inicial_segundos = 3
+fator_espera = 2.0
+espera_maxima_segundos = 60
+intervalo_minimo_entre_requisicoes = 1.0
+cache_horas = 20
+
+[localidades]
+nome = "IBGE – API de Localidades v1"
+documentacao = "https://servicodados.ibge.gov.br/api/docs/localidades"
+endpoint = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/22/municipios"
+autenticacao = "nenhuma"
+
+[malhas]
+nome = "IBGE – API de Malhas Geográficas v3"
+documentacao = "https://servicodados.ibge.gov.br/api/docs/malhas?versao=3"
+endpoint = "https://servicodados.ibge.gov.br/api/v3/malhas/estados/22"
+metadados = "https://servicodados.ibge.gov.br/api/v3/malhas/estados/22/metadados"
+parametros = { formato = "application/vnd.geo+json", qualidade = "minima", intrarregiao = "municipio" }
+casas_decimais = 4
+autenticacao = "nenhuma"
+
+[pam]
+nome = "IBGE – Produção Agrícola Municipal (PAM), tabela SIDRA 5457"
+documentacao = "https://apisidra.ibge.gov.br/home/ajuda"
+metadados = "https://servicodados.ibge.gov.br/api/v3/agregados/5457/metadados"
+periodos = "https://servicodados.ibge.gov.br/api/v3/agregados/5457/periodos"
+endpoint_base = "https://apisidra.ibge.gov.br/values"
+tabela = 5457
+classificacao_produto = 782
+# 216 = Área colhida (Hectares); 214 = Quantidade produzida (unidade lida da resposta);
+# 215 = Valor da produção (Mil Reais a partir de 1994; unidade lida da resposta).
+variaveis = { area_colhida = 216, quantidade = 214, valor = 215 }
+unidade_valor_esperada = "Mil Reais"
+ano_inicial = 2010
+anos_revisao = 2
+autenticacao = "nenhuma"
+
+[censo]
+nome = "IBGE – Censo Agropecuário 2017, tabela SIDRA 6778"
+documentacao = "https://sidra.ibge.gov.br/tabela/6778"
+metadados = "https://servicodados.ibge.gov.br/api/v3/agregados/6778/metadados"
+endpoint_base = "https://apisidra.ibge.gov.br/values"
+tabela = 6778
+variavel = 183
+periodo = "2017"
+classificacao_tipologia = 829
+# Categorias da classificação 829 (Tipologia)
+tipologia = { total = 46302, nao_familiar = 46303, familiar = 46304, pronaf_b = 46305, pronaf_v = 46306, nao_pronafiano = 46307 }
+# Demais classificações fixadas no Total
+outras_classificacoes = { c309 = 10969, c218 = 46502, c12553 = 46523, c12517 = 113601, c220 = 110085 }
+autenticacao = "nenhuma"
+
+[ipca]
+nome = "IBGE – IPCA, número-índice (dez/1993 = 100), tabela SIDRA 1737"
+documentacao = "https://sidra.ibge.gov.br/tabela/1737"
+endpoint_base = "https://apisidra.ibge.gov.br/values"
+tabela = 1737
+variavel = 2266
+autenticacao = "nenhuma"
+
+[sicor]
+nome = "Banco Central do Brasil – Matriz de Dados do Crédito Rural (SICOR), API Olinda OData v2"
+documentacao = "https://dadosabertos.bcb.gov.br/dataset/matrizdadoscreditorural"
+endpoint_base = "https://olinda.bcb.gov.br/olinda/servico/SICOR/versao/v2/odata"
+recurso_municipal = "CusteioInvestimentoComercialIndustrialSemFiltros"
+recurso_programas_uf = "ProgramaSubprogramaRegiaoUF"
+campos_municipal = [
+  "cdEstado", "nomeUF", "cdMunicipio", "Municipio", "codMunicIbge", "MesEmissao", "AnoEmissao",
+  "cdPrograma", "cdSubPrograma", "cdFonteRecurso", "Atividade",
+  "QtdCusteio", "VlCusteio", "QtdInvestimento", "VlInvestimento",
+  "QtdComercializacao", "VlComercializacao", "QtdIndustrializacao", "VlIndustrializacao",
+]
+# O código do Pronaf é resolvido a partir de nomePrograma; este valor só é aceito se confirmado na fonte.
+padrao_nome_programa = "PRONAF"
+ano_inicial = 2013
+anos_revisao = 2
+pagina = 10000
+tolerancia_totalizacao = 0.005
+autenticacao = "nenhuma"
+
+[territorios]
+nome = "Territórios de Desenvolvimento do Piauí"
+arquivo = "config/territorios_desenvolvimento.csv"
+# O filtro só é habilitado se o arquivo existir, cobrir os 224 municípios e trouxer referência legal e data.

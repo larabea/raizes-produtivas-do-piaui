@@ -1,0 +1,95 @@
+name: Atualizar dados
+
+on:
+  schedule:
+    # terças e sextas, 07h23 em Brasília (10h23 UTC)
+    - cron: '23 10 * * 2,5'
+  workflow_dispatch:
+    inputs:
+      modulos:
+        description: 'Módulos (separados por espaço; vazio = todos): localidades territorios malhas ipca censo pam sicor'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      alterado: ${{ steps.commit.outputs.alterado }}
+      codigo: ${{ steps.coleta.outputs.codigo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Coletar e validar (lote em data/staging)
+        id: coleta
+        env:
+          MODULOS: ${{ inputs.modulos }}
+        run: |
+          set +e
+          if [ -n "$MODULOS" ]; then
+            python -m pipeline.run --sem-cache --modulos $MODULOS
+          else
+            python -m pipeline.run --sem-cache
+          fi
+          codigo=$?
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          # 0 = tudo ok; 3 = falha parcial (módulos com falha mantêm a última versão válida)
+          if [ "$codigo" -ne 0 ] && [ "$codigo" -ne 3 ]; then
+            echo "::error::Nenhum dado válido foi obtido. A versão pública anterior foi preservada."
+            exit "$codigo"
+          fi
+
+      - name: Verificar integridade e promover para public/data
+        run: python -m pipeline.promover --de data/staging --para public/data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build de verificação (só publica se o build passar)
+        run: npm run build
+
+      - name: Registrar nova versão dos dados
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "alterado=false" >> "$GITHUB_OUTPUT"
+            echo "Sem alterações nos dados."
+          else
+            git commit -m "dados: atualização automática $(date -u +%Y-%m-%d)"
+            git push
+            echo "alterado=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  publicar:
+    needs: atualizar
+    if: needs.atualizar.outputs.alterado == 'true'
+    uses: ./.github/workflows/deploy.yml
+
+  sinalizar-falha-parcial:
+    needs: [atualizar, publicar]
+    if: always() && needs.atualizar.outputs.codigo == '3'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Uma ou mais fontes falharam. Os módulos afetados mantiveram a última versão válida; veja o manifesto em public/data/meta/manifest.json."
+          exit 1
